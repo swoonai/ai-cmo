@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue(), tailwindcss(), svgLoader()],
     resolve: {
+      preserveSymlinks: true,
       alias: {
         '@': path.resolve(__dirname, './src'),
         '@edition-component': path.resolve(__dirname, `./src/components/${licenseType}`),

@@ -39,16 +39,16 @@ function openShare() {
         <Button @click="openShare">Share plan</Button>
       </div>
       <div>
-        <h3 class="font-medium">Why competitor</h3>
-        <p>{{ item.why_competitor }}</p>
+        <h3 class="font-medium">What to do</h3>
+        <p>{{ item.what_to_do }}</p>
       </div>
       <div>
         <h3 class="font-medium">Why not you</h3>
         <p>{{ item.why_not_user }}</p>
       </div>
       <div>
-        <h3 class="font-medium">What to do</h3>
-        <p>{{ item.what_to_do }}</p>
+        <h3 class="font-medium">Why competitor</h3>
+        <p>{{ item.why_competitor }}</p>
       </div>
     </div>
   </div>
