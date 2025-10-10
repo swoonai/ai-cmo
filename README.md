@@ -1,6 +1,6 @@
-# AiCMO - open-source GEO/AIO
+# AiCMO - open-source AI SEO tool (GEO/AIO)
 
-AiCMO is an open-source AI search optimization platform that helps companies monitor and optimize their brand visibility in AI tools like ChatGPT, Gemini/Google, Perplexity, Claude, etc. 
+AiCMO is an open-source AI SEO (search optimization) platform that helps companies monitor and optimize their brand visibility in AI tools like ChatGPT, Gemini/Google, Perplexity, Claude, etc. 
 Track how often your brand appears in AI responses, analyze competitor performance, and get actionable recommendations to improve your presence in conversational AI search results.
 
 ## ✨ Core Features
