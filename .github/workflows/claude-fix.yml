@@ -1,0 +1,124 @@
+# Claude fix — shared workflow for every swoonai repo.
+#
+# Each repo has a small .github/workflows/claude-fix.yml that calls this file
+# when an issue gets the `claude-fix` label (the swoon.ai Fix board applies it
+# when a card is dropped into "Claude Fixing"). Change the prompt here once and
+# every repo picks it up on its next run.
+#
+# Claude reads the issue (plus notes and any grouped issues posted from the
+# board), fixes it on claude/issue-N, decides whether a regression test is
+# needed, and opens one PR with a `Fixes #N` line per issue. If a PR for the
+# issue is already open, it revises that PR instead.
+#
+# Needs in the calling repo: the ANTHROPIC_API_KEY secret (passed with
+# `secrets: inherit`) and Actions allowed to create pull requests.
+name: Claude fix (issue board)
+
+on:
+  issues:
+    types: [labeled]
+
+jobs:
+  fix:
+    if: github.event.label.name == 'claude-fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: claude-fix-${{ github.repository }}-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      # Console personal keys (sk-ant-usr-…) must name their workspace. Not a secret.
+      ANTHROPIC_CUSTOM_HEADERS: "anthropic-workspace-id: wrkspc_01L9rUJg15tH7G2aXDDUiUHp"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Node for JS repos (pnpm/yarn via corepack, honouring "packageManager").
+      - name: Detect toolchain
+        id: tc
+        run: |
+          [ -f package.json ] && echo "node=true" >> "$GITHUB_OUTPUT" || echo "node=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.tc.outputs.node == 'true'
+        with:
+          node-version: 22
+      - name: Enable corepack (pnpm / yarn)
+        if: steps.tc.outputs.node == 'true'
+        run: corepack enable || true
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          settings: |
+            {"env": {"ANTHROPIC_CUSTOM_HEADERS": "anthropic-workspace-id: wrkspc_01L9rUJg15tH7G2aXDDUiUHp"}}
+          prompt: |
+            Fix GitHub issue #${{ github.event.issue.number }} in ${{ github.repository }}.
+
+            ## 1. Understand the request
+            - Read the issue and all of its comments: `gh issue view ${{ github.event.issue.number }} --comments`.
+              Follow any "Notes for Claude" posted from the swoon.ai issue board.
+            - **Grouped issues:** if the latest board hand-off comment contains
+              `<!-- swoon-group primary=${{ github.event.issue.number }} issues=… -->`, every issue listed there
+              is to be fixed in this same PR. Read each one (`gh issue view <n> --comments`).
+            - Check for an existing PR: `gh pr list --head claude/issue-${{ github.event.issue.number }} --state open`.
+              **If one exists, you are revising it**: check out `claude/issue-${{ github.event.issue.number }}`, read the PR
+              and its comments (`gh pr view <n> --comments`), especially the latest `<!-- swoon-qa-result -->`
+              QA report and any reviewer notes, and fix what they flag. Push to the same branch; do NOT open a second PR.
+            - Otherwise create branch `claude/issue-${{ github.event.issue.number }}` from `${{ github.event.repository.default_branch }}`.
+              NEVER commit or push to `${{ github.event.repository.default_branch }}` directly — pushing there can deploy to production.
+
+            ## 2. Fix it
+            Implement the smallest correct fix (for a group, fix each issue — shared code changes are fine).
+            Follow CLAUDE.md / README / CONTRIBUTING conventions if present. Install dependencies with the
+            repo's own tool (pnpm/yarn/npm via its lockfile, composer, pip…) only if you need to build or test.
+
+            ## 3. Regression test (required decision, per issue)
+            Decide for each issue whether it needs a regression test:
+            - **Yes** for bugs, QA findings, accessibility/WCAG issues, broken or inconsistent links,
+              layout/responsive problems, form behaviour — anything that could silently come back.
+            - **No** only for pure copy/wording changes, config-only changes, or behaviour that genuinely
+              can't be tested.
+            Where to put it:
+            - If the repo has `qa/regressions/`, write a Playwright test at `qa/regressions/issue-<N>.spec.ts`
+              and run it the way `qa/regressions/README.md` says. Tests use relative paths against the local
+              build — never the live site, never real form submissions to third parties.
+            - Else, if the repo already has a test suite (vitest/jest/pytest/phpunit…), add the test there and run it.
+            - Else write `Regression test: not needed — repo has no test harness yet` for that issue.
+            A test you add must pass with your fix.
+
+            ## 4. Verify
+            Run the project's typecheck/lint/tests relevant to your change (if it has them) and fix anything you broke.
+
+            ## 5. Open (or update) the pull request
+            Commit and push `claude/issue-${{ github.event.issue.number }}`. For a new PR:
+            `gh pr create --base ${{ github.event.repository.default_branch }} --head claude/issue-${{ github.event.issue.number }}`
+            titled after the issue (for a group: a short title covering all of them).
+            The PR body MUST:
+            - start with one `Fixes #N` line per issue you fixed (the primary first). Leave out any grouped
+              issue you could not fix, and explain why under a "Not fixed" heading;
+            - summarise what changed and how you verified it;
+            - include one line per fixed issue, exactly:
+              `Regression test: added (<path>)` or `Regression test: not needed — <one-line reason>`
+              (for a group, prefix with the issue, e.g. `#802 Regression test: added (…)`).
+            When revising, keep the body accurate (`gh pr edit`) and add a short PR comment saying what you
+            changed in response to the QA report or notes.
+
+            ## 6. If you can't fix it
+            Don't open a PR. Explain why with `gh issue comment ${{ github.event.issue.number }}`
+            (and on each grouped issue).
+
+            Finally remove the trigger label: `gh issue edit ${{ github.event.issue.number }} --remove-label claude-fix`
+          claude_args: |
+            --max-turns 150
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr edit:*),Bash(gh pr comment:*),Bash(gh pr checkout:*),Bash(curl:*),Bash(kill:*),Bash(sleep:*),Bash(pnpm:*),Bash(npm:*),Bash(npx:*),Bash(yarn:*),Bash(corepack:*),Bash(node:*),Bash(python3:*),Bash(pip:*),Bash(php:*),Bash(composer:*),Bash(make:*),Bash(ls:*),Bash(cat:*)"
