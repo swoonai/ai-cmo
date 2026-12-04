@@ -1,0 +1,70 @@
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CC_REPO=swoonai/ai-cmo python3 \"$CLAUDE_PROJECT_DIR/.claude/command-center/cc_permission_hook.py\" --repo-copy",
+            "timeout": 43200
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CC_REPO=swoonai/ai-cmo python3 \"$CLAUDE_PROJECT_DIR/.claude/command-center/cc_activity_hook.py\" --repo-copy",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CC_REPO=swoonai/ai-cmo python3 \"$CLAUDE_PROJECT_DIR/.claude/command-center/cc_activity_hook.py\" --repo-copy",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CC_REPO=swoonai/ai-cmo python3 \"$CLAUDE_PROJECT_DIR/.claude/command-center/cc_activity_hook.py\" --repo-copy",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CC_REPO=swoonai/ai-cmo python3 \"$CLAUDE_PROJECT_DIR/.claude/command-center/cc_activity_hook.py\" --repo-copy",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CC_REPO=swoonai/ai-cmo python3 \"$CLAUDE_PROJECT_DIR/.claude/command-center/cc_activity_hook.py\" --repo-copy",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
